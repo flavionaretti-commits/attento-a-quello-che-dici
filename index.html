@@ -342,7 +342,7 @@ input,select{color:var(--ink);background:var(--panel);border-color:var(--panel-b
 /* Correzione robusta per smartphone e tablet TOUCH in orizzontale.
    Non si applica in verticale e non modifica PC/laptop con mouse. */
 @media (orientation:landscape) and (max-width:1400px) and (hover:none){
-  #game{
+  #game.active{
     display:grid;
     grid-template-rows:auto auto minmax(0,1fr);
     height:100dvh;
@@ -597,11 +597,12 @@ input,select{color:var(--ink);background:var(--panel);border-color:var(--panel-b
 
 <section id="endScreen" class="screen">
  <div class="panel">
+  <h1 style="text-align:center">PARTITA TERMINATA</h1>
   <div class="winner" id="winner"></div>
   <div class="endScores" id="endScores"></div>
   <div class="buttonRow">
    <button class="primary" onclick="playSound('menu'); showSetup()">NUOVA PARTITA</button>
-   <button class="secondary" onclick="playSound('menu'); goHome()">MENU PRINCIPALE</button>
+   <button class="secondary" onclick="playSound('menu'); goHome()">TORNA ALLA HOME</button>
   </div>
  </div>
 </section>
@@ -959,10 +960,13 @@ function closeInfo(){
  document.getElementById('infoOverlay').classList.remove('show');
 }
 function openEndConfirm(){
+ clearInterval(timerHandle);
+ timerHandle=null;
  document.getElementById('endConfirmOverlay').classList.add('show');
 }
 function closeEndConfirm(){
  document.getElementById('endConfirmOverlay').classList.remove('show');
+ if(running) startTimer();
 }
 function endGameNow(){
  document.getElementById('endConfirmOverlay').classList.remove('show');
@@ -977,6 +981,7 @@ function finishGame(){
    const d=document.createElement('div'); d.className='endScore'; d.innerHTML='<span>'+escapeHtml(x.name)+'</span><span>'+x.score+'</span>'; box.appendChild(d);
  });
  setScreen('endScreen');
+ window.scrollTo(0,0);
 }
 function escapeHtml(s){ return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m])); }
 
