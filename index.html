@@ -542,6 +542,7 @@ input,select{color:var(--ink);background:var(--panel);border-color:var(--panel-b
   <div class="timer" id="timer">60</div>
   <div class="smallControls">
    <button class="smallBtn" onclick="pauseOrResume()" id="pauseBtn">PAUSA</button>
+   <button type="button" class="smallBtn" id="endTurnBtn" hidden onclick="playSound('menu'); passTurn()">PASSA LA MANO</button>
    <button type="button" class="smallBtn" onclick="playSound('warning'); openEndConfirm()">TERMINA</button>
   </div>
  </div>
@@ -622,7 +623,7 @@ input,select{color:var(--ink);background:var(--panel);border-color:var(--panel-b
    <p><b>SBAGLIATO!</b> Se viene pronunciata una parola proibita, oppure la risposta deve essere considerata non valida, premi <b>SBAGLIATO!</b>: la squadra perde <b>1 punto</b> e si passa a una nuova carta.</p>
    <p><b>PASSO!</b> Permette di saltare una carta senza modificare il punteggio. Può essere usato <b>una sola volta per turno</b>.</p>
    <p><b>TEMPO DOPPIO!</b> Aggiunge <b>60 secondi</b> al tempo rimasto. Ogni squadra può usarlo soltanto <b>2 volte in tutta la partita</b>. Il pulsante mostra quante possibilità restano alla squadra di turno e, dopo il secondo utilizzo di quella squadra, viene disattivato per lei.</p>
-   <p><b>FINE DEL TURNO.</b> Negli ultimi tre secondi un segnale acustico avvisa che il tempo sta per terminare. Allo zero il turno passa automaticamente alla squadra successiva.</p>
+   <p><b>FINE DEL TURNO.</b> Negli ultimi tre secondi un segnale acustico avvisa che il tempo sta per terminare. A tempo zero resta visibile l’ultima carta. Puoi ancora premere una volta <b>GIUSTO!</b> o <b>SBAGLIATO!</b> per registrare la risposta data prima del segnale. Premi <b>PASSA LA MANO</b> per chiudere il turno, anche senza assegnare punti. La squadra successiva tocca la propria carta quando è pronta.</p>
    <p><b>FINE DELLA PARTITA.</b> Premendo <b>TERMINA</b> viene mostrata la classifica finale. Vince la squadra con il punteggio più alto.</p>
    <p style="font-weight:900;text-align:center;margin-bottom:0">PARLA IN FRETTA, MA SCEGLI BENE LE PAROLE!</p>
   </div>
@@ -656,14 +657,6 @@ input,select{color:var(--ink);background:var(--panel);border-color:var(--panel-b
    <button type="button" class="secondary" onclick="playSound('menu'); closeEndConfirm()">ANNULLA</button>
    <button type="button" class="primary" onclick="playSound('warning'); endGameNow()">TERMINA PARTITA</button>
   </div>
- </div>
-</div>
-
-<div id="timeOverlay" class="overlay">
- <div class="overlayBox">
-  <div class="overlayTitle">TEMPO SCADUTO!</div>
-  <p id="nextTeamText" style="font-size:22px;font-weight:800"></p>
-  <button class="primary" onclick="playSound('menu'); closeTimeOverlay()">CONTINUA</button>
  </div>
 </div>
 
@@ -797,6 +790,7 @@ const DEFAULT_CARDS = [{"word":"ASTRONOMO","taboo":["STELLA","TELESCOPIO","SPAZI
 let cards = loadCards();
 let teams=[], currentTeam=0, scores=[], deckOrder=[], deckPos=0;
 let running=false, paused=false, timeLeft=60, timerHandle=null;
+let lastCardScored=false;
 let passUsed=false, doubleUsedByTeam=[], editingIndex=null;
 
 function loadCards(){
@@ -866,42 +860,42 @@ function startGame(){
  setScreen('game'); prepareTurn();
 }
 function prepareTurn(){
- stopTimer(); running=false; paused=false; timeLeft=60; passUsed=false;
+ stopTimer(); timeLeft=60; passUsed=false; lastCardScored=false;
  nextCard(); updateGameUI();
  const card=document.getElementById('gameCard'); card.classList.add('waiting');
  document.getElementById('tapHint').style.display='block';
- enableActionButtons(false);
- document.getElementById('pauseBtn').disabled=true;
+
 }
 function updateGameUI(){
- document.getElementById('turnBox').textContent='TURNO: '+teams[currentTeam];
+ const expired=timeLeft===0;
+ const playing=running && !paused;
+ document.getElementById('turnBox').textContent=(expired?'TEMPO SCADUTO · ':'TURNO: ')+teams[currentTeam];
+ const pauseBtn=document.getElementById('pauseBtn');
+ pauseBtn.hidden=expired;
+ pauseBtn.disabled=!running;
+ pauseBtn.textContent=paused?'RIPRENDI':'PAUSA';
+ document.getElementById('endTurnBtn').hidden=!expired;
+ const canScore=playing || (expired && !lastCardScored);
+ document.getElementById('goodBtn').disabled=!canScore;
+ document.getElementById('badBtn').disabled=!canScore;
  const t=document.getElementById('timer'); t.textContent=timeLeft; t.classList.toggle('danger',timeLeft<=10 && running && !paused);
  const strip=document.getElementById('scoreStrip'); strip.innerHTML='';
  teams.forEach((name,i)=>{
    const d=document.createElement('div'); d.className='scoreChip'+(i===currentTeam?' active':'');
    d.textContent=name+': '+scores[i]; strip.appendChild(d);
  });
- document.getElementById('passBtn').disabled=!running || paused || passUsed;
+ document.getElementById('passBtn').disabled=!playing || passUsed;
  const doubleBtn=document.getElementById('doubleBtn');
- doubleBtn.disabled=!running || paused || doubleUsedByTeam[currentTeam]>=2;
- doubleBtn.innerHTML='TEMPO DOPPIO!<br><small>+60 s • '+(2-doubleUsedByTeam[currentTeam])+' RIMASTI</small>';
-}
-function enableActionButtons(on){
- document.getElementById('goodBtn').disabled=!on;
- document.getElementById('badBtn').disabled=!on;
- document.getElementById('passBtn').disabled=!on || passUsed;
- document.getElementById('doubleBtn').disabled=!on || doubleUsedByTeam[currentTeam]>=2;
- const doubleBtn=document.getElementById('doubleBtn');
+ doubleBtn.disabled=!playing || doubleUsedByTeam[currentTeam]>=2;
  doubleBtn.innerHTML='TEMPO DOPPIO!<br><small>+60 s • '+(2-doubleUsedByTeam[currentTeam])+' RIMASTI</small>';
 }
 function cardClicked(){
- if(running || paused) return;
+ if(running || timeLeft===0) return;
  playSound('start');
  running=true;
  document.getElementById('gameCard').classList.remove('waiting');
  document.getElementById('tapHint').style.display='none';
- document.getElementById('pauseBtn').disabled=false;
- enableActionButtons(true);
+ updateGameUI();
  startTimer();
 }
 function startTimer(){
@@ -910,14 +904,21 @@ function startTimer(){
    if(!running || paused) return;
    timeLeft--;
    if(timeLeft > 0 && timeLeft <= 3) playSound('countdown');
-   updateGameUI();
-   if(timeLeft<=0) endTurnByTime();
+   if(timeLeft===0) endTurnByTime();
+   else updateGameUI();
  },1000);
 }
 function stopTimer(){ clearInterval(timerHandle); timerHandle=null; running=false; paused=false; }
 function answer(delta){
- if(!running || paused) return;
- scores[currentTeam]+=delta; nextCard(); updateGameUI();
+ if(timeLeft===0){
+   if(lastCardScored) return;
+   lastCardScored=true;
+ }else{
+   if(!running || paused) return;
+   nextCard();
+ }
+ scores[currentTeam]+=delta;
+ updateGameUI();
 }
 function passCard(){
  if(!running || paused || passUsed) return;
@@ -933,19 +934,17 @@ function pauseOrResume(){
  if(!running) return;
  paused=!paused;
  playSound(paused ? 'pause' : 'resume');
- document.getElementById('pauseBtn').textContent=paused?'RIPRENDI':'PAUSA';
- enableActionButtons(!paused);
  updateGameUI();
 }
 function endTurnByTime(){
  playSound('timeup');
- clearInterval(timerHandle); timerHandle=null; running=false; paused=false; timeLeft=0; updateGameUI(); enableActionButtons(false);
- currentTeam=(currentTeam+1)%teams.length;
- document.getElementById('nextTeamText').textContent='TOCCA CONTINUA: È IL TURNO DI '+teams[currentTeam];
- document.getElementById('timeOverlay').classList.add('show');
+ stopTimer();
+ updateGameUI();
 }
-function closeTimeOverlay(){
- document.getElementById('timeOverlay').classList.remove('show'); prepareTurn();
+function passTurn(){
+ if(timeLeft!==0) return;
+ currentTeam=(currentTeam+1)%teams.length;
+ prepareTurn();
 }
 function openRules(){
  document.getElementById('rulesOverlay').classList.add('show');
