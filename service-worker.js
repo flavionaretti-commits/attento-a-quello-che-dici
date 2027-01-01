@@ -1,4 +1,4 @@
-const CACHE_NAME='attento-pwa-v5';
+const CACHE_NAME='attento-pwa-v6';
 const CACHE_PREFIX='attento-pwa-';
 const APP_SHELL=[
   './',
